@@ -5,21 +5,16 @@ const app = require('./app');
 const prisma = require('./config/db');
 const { connect: connectRedis, disconnect: disconnectRedis } = require('./config/redis');
 const { initializeSocket } = require('./socket');
+const { clientOrigins } = require('./config/cors');
 
 const PORT = process.env.PORT || 5001;
 
 const server = http.createServer(app);
 
-// Socket.IO CORS: reuse same allowed origins logic as express app
-const rawClientUrls = process.env.CLIENT_URLS || process.env.CLIENT_URL || 'http://localhost:5173,http://localhost:3000'
-const allowedOrigins = rawClientUrls
-  .split(',')
-  .map(s => s.trim().replace(/^['"]|['"]$/g, ''))
-  .filter(Boolean);
-
+// Socket.IO CORS: reuse the same allowed origins as the Express app.
 const io = new Server(server, {
   cors: {
-    origin: allowedOrigins,
+    origin: clientOrigins(),
     methods: ['GET', 'POST'],
   },
 });

@@ -2,6 +2,9 @@ const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { z } = require('zod');
 const prisma = require('../config/db');
+const { USER_SELECT } = require('../middleware/auth');
+
+const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 
 const registerSchema = z.object({
   email: z.string().email('Enter a valid email address'),
@@ -19,6 +22,16 @@ const signToken = (userId) =>
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
+/** Set the session cookie. Shared by register and login so the options cannot drift. */
+const startSession = (res, userId) => {
+  res.cookie('token', signToken(userId), {
+    httpOnly: true,
+    secure: process.env.NODE_ENV === 'production',
+    sameSite: 'lax',
+    maxAge: SESSION_TTL_MS,
+  });
+};
+
 const checkUsername = async (req, res) => {
   const username = String(req.query.username || '').trim();
   if (!/^[a-zA-Z0-9_]{3,30}$/.test(username)) {
@@ -30,61 +43,6 @@ const checkUsername = async (req, res) => {
   });
   res.json({ available: !existing, valid: true });
 };
-
-// Common disposable/temp email domains to reject
-const DISPOSABLE_DOMAINS = [
-  'mailinator.com','yopmail.com','guerrillamail.com','sharklasers.com',
-  'temp-mail.org','tempmail.com','throwawaymail.com','10minutemail.com',
-  'maildrop.cc','getnada.com','dispostable.com','mailnesia.com',
-  'fakeinbox.com','mintemail.com','trashmail.com','spamgourmet.com',
-  'mailcatch.com','mytemp.email','tempinbox.com','emailondeck.com',
-  'mailtemp.net','tmail.ws','tempail.com','tempr.email','fakemail.net',
-  'mailmetrash.com','mailmoat.com','mailsac.com','spam4.me','tmpmail.org',
-  'emailfake.com','fakemailgenerator.com','mailforspam.com','mohmal.com',
-  'mohmal.in','mohmal.tech','mohmal.site','mohmal.xyz','mohmal.icu',
-  'mohmal.cyou','mohmal.ga','mohmal.gq','mohmal.ml','mohmal.tk',
-  'mohmal.cf','mohmal.ovh','throwaway.email','emailtemporario.com.br',
-  'mail-temporaire.fr','temporary-mail.net','tmpmail.net','tmpmail.io',
-  'emailnator.com','mailinator2.com','tempinbox.com','drugsmile.com',
-];
-
-// Validate email domain via DNS MX record lookup
-async function validateEmailDomain(email) {
-  const domain = email.split('@')[1]?.toLowerCase();
-  if (!domain) return { valid: false, reason: 'Invalid email' };
-
-  // Check disposable domain list
-  if (DISPOSABLE_DOMAINS.includes(domain)) {
-    return { valid: false, reason: 'Disposable email addresses are not allowed' };
-  }
-
-  // Check for common fake patterns
-  if (/\.(local|test|example|invalid)$/.test(domain)) {
-    return { valid: false, reason: 'Email domain is not valid' };
-  }
-
-  // If SKIP_DNS_CHECK is set (dev mode without internet), skip DNS verification
-  if (process.env.SKIP_DNS_CHECK === 'true') {
-    return { valid: true, domain };
-  }
-
-  // Check DNS MX records - verifies the domain actually can receive email
-  try {
-    const addresses = await dns.resolveMx(domain);
-    if (!addresses || addresses.length === 0) {
-      return { valid: false, reason: 'Enter a valid email address with a working mail domain' };
-    }
-    return { valid: true, domain };
-  } catch (error) {
-    // DNS lookup failed
-    try {
-      await dns.resolve4(domain);
-      return { valid: true, domain };
-    } catch {
-      return { valid: false, reason: 'Email domain does not exist' };
-    }
-  }
-}
 
 const register = async (req, res) => {
   try {
@@ -110,20 +68,10 @@ const register = async (req, res) => {
         isEmailVerified: true,
         isOnline: true,
       },
-      select: {
-        id: true, email: true, username: true, avatar: true,
-        isOnline: true, lastSeen: true, isEmailVerified: true,
-        createdAt: true, updatedAt: true,
-      },
+      select: USER_SELECT,
     });
 
-    const token = signToken(user.id);
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    startSession(res, user.id);
     res.status(201).json({
       message: 'User registered successfully.',
       user,
@@ -147,13 +95,7 @@ const login = async (req, res) => {
     await prisma.user.update({ where: { id: user.id }, data: { isOnline: true } });
 
     const { password: _, ...userWithoutPassword } = user;
-    const token = signToken(user.id);
-    res.cookie('token', token, {
-      httpOnly: true,
-      secure: process.env.NODE_ENV === 'production',
-      sameSite: 'lax',
-      maxAge: 7 * 24 * 60 * 60 * 1000,
-    });
+    startSession(res, user.id);
     res.json({ message: 'Login successful', user: userWithoutPassword });
   } catch (err) {
     if (err instanceof z.ZodError) return res.status(400).json({ error: err.errors[0].message });

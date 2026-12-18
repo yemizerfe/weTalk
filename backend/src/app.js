@@ -4,6 +4,7 @@ const path = require('path');
 const { authenticate } = require('./middleware/auth');
 const upload = require('./middleware/upload');
 const { uploadFile } = require('./controllers/upload');
+const { clientOrigins } = require('./config/cors');
 
 const authRoutes = require('./routes/auth');
 const userRoutes = require('./routes/users');
@@ -16,11 +17,7 @@ const app = express();
 
 // Allow multiple dev origins (Vite default 5173 and legacy 3000). Can be overridden
 // with `CLIENT_URLS` environment variable (comma-separated list).
-const rawClientUrls = process.env.CLIENT_URLS || process.env.CLIENT_URL || 'http://localhost:5173,http://localhost:3000'
-const allowedOrigins = rawClientUrls
-  .split(',')
-  .map(s => s.trim().replace(/^['"]|['"]$/g, '')) // strip surrounding quotes
-  .filter(Boolean);
+const allowedOrigins = clientOrigins();
 
 app.use(cors({
   origin: (origin, callback) => {

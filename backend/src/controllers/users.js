@@ -2,12 +2,7 @@ const bcrypt = require('bcryptjs');
 const crypto = require('crypto');
 const { z } = require('zod');
 const prisma = require('../config/db');
-
-const USER_SELECT = {
-  id: true, email: true, username: true, avatar: true,
-  isOnline: true, lastSeen: true, isEmailVerified: true,
-  createdAt: true, updatedAt: true,
-};
+const { USER_SELECT } = require('../middleware/auth');
 
 const updateProfileSchema = z.object({
   username: z.string().min(3).max(30).regex(/^[a-zA-Z0-9_]+$/, 'Letters, numbers and underscores only').optional(),
