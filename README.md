@@ -40,8 +40,7 @@ weTalk/
 │   └── tests/               # node:test unit tests
 ├── frontend/
 │   └── src/                 # pages, components, Zustand stores, WebRTC hook
-├── docker-compose.yml       # postgres, redis, backend, frontend
-└── .env.example
+└── docker-compose.yml       # postgres, redis, backend, frontend
 ```
 
 ## Run with Docker Compose
@@ -49,7 +48,7 @@ weTalk/
 ```bash
 git clone https://github.com/yemizerfe/weTalk.git
 cd weTalk
-cp backend/.env.example backend/.env    # then set JWT_SECRET and other values
+# create backend/.env and set JWT_SECRET (see Environment variables below)
 docker compose up --build
 ```
 
@@ -62,7 +61,7 @@ Requirements: Node.js 20+, PostgreSQL 15+, Redis 7+.
 ```bash
 # Backend
 cd backend
-cp .env.example .env
+# create .env and set the variables listed below
 npm ci
 npx prisma generate
 npx prisma migrate deploy
