@@ -2,7 +2,7 @@
 
 Real-time one-to-one chat application: accounts, private conversations, live messaging, presence and calls.
 
-![weTalk sign-in page](docs/screenshot.jpg)
+<p align="center"><img src="docs/screenshot.jpg" alt="weTalk sign-in page" /></p>
 
 **Live app:** https://we-talk-bay.vercel.app
 
