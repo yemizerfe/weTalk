@@ -22,12 +22,23 @@ const signToken = (userId) =>
     expiresIn: process.env.JWT_EXPIRES_IN || '7d',
   });
 
+/** Cookie options shared by register, login and logout so they cannot drift. */
+const sessionCookieOptions = () => {
+  const isProduction = process.env.NODE_ENV === 'production';
+  return {
+    httpOnly: true,
+    secure: isProduction,
+    // The web client (vercel.app) and API (onrender.com) are different sites.
+    // Cross-site cookies are only sent with SameSite=None and Secure.
+    sameSite: isProduction ? 'none' : 'lax',
+    path: '/',
+  };
+};
+
 /** Set the session cookie. Shared by register and login so the options cannot drift. */
 const startSession = (res, userId) => {
   res.cookie('token', signToken(userId), {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === 'production',
-    sameSite: 'lax',
+    ...sessionCookieOptions(),
     maxAge: SESSION_TTL_MS,
   });
 };
@@ -116,7 +127,7 @@ const logout = async (req, res) => {
         });
       } catch { /* invalid token — still logout */ }
     }
-    res.clearCookie('token');
+    res.clearCookie('token', sessionCookieOptions());
     res.json({ message: 'Logout successful' });
   } catch (err) {
     console.error('Logout error:', err);
